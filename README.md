@@ -2,7 +2,14 @@
 
 Carteira desktop Ed25519, custódia local e registro opcional no COVIL CA.
 
-## Linux
+## Instalação Linux (Debian/Ubuntu/Xubuntu)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/phennyxz/covil-wallet/main/install.sh | bash
+```
+Ou, após clonar, `bash install.sh`. O instalador baixa a branch main para ~/.local/share/covil-wallet-app, instala dependências, cria ambiente virtual e atalho. Execute sem sudo; sudo é usado apenas para dependências apt. Para atualizar, repita a instalação. Para remover, execute `bash ~/.local/share/covil-wallet-app/source/uninstall.sh`. Chaves e configuração são preservadas. O comando curl executa código remoto da branch main; revise o script antes de executar se desejar maior controle.
+
+## Execução manual para desenvolvimento
 ```sh
 sudo apt install python3-tk python3-venv
 python3 -m venv .venv
