@@ -56,7 +56,7 @@ def sign_package(key, source, destination):
     expected = [{"path":p,"size":len(files[p]),"sha256":hashlib.sha256(files[p]).hexdigest()} for p in sorted(files,key=lambda p:p.encode("utf-8")) if p!="integrity.json"]
     if inv.get("sdpVersion")!="0.1" or inv.get("algorithm")!="sha256" or inv.get("files")!=expected:
         raise ValueError("Inventário divergente")
-    files["signature.json"] = json.dumps({"algorithm":"Ed25519","keyId":key_id(key),"signature":b64(key.sign(b"SDP-INTEGRITY-v1\n"+raw))}).encode()
+    files["signature.json"] = json.dumps({"sdpVersion":"0.1","algorithm":"Ed25519","keyId":key_id(key),"signature":b64(key.sign(b"SDP-INTEGRITY-v1\n"+raw))}).encode()
     with destination.open("xb") as stream:
         try:
             with zipfile.ZipFile(stream,"w",compression=zipfile.ZIP_DEFLATED) as out:
