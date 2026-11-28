@@ -30,3 +30,11 @@ Pacotes: validação de inventário, assinatura dos bytes exatos com domínio SD
 
 ## Estado
 Protótipo experimental. Login real, interface gráfica, testes cruzados e revisão de segurança ainda não validados. Não publicar credenciais, tokens ou chaves privadas.
+
+## Teste integrado SDP/VLG
+
+Gere exemplos sem assinatura com `python gerar_pacotes.py --output pacotes-teste-novos`. Assine ambos pela interface e salve as cópias assinadas. Execute `python verificar_pacote.py pacotes-teste-novos/documento-teste-signed.sdp pacotes-teste-novos/snake-teste-signed.vlg` (ajuste os nomes conforme salvos).
+
+O verificador consulta a API pública do COVIL CA, verifica a impressão digital, Ed25519 e inventário. Retorna zero somente quando essas verificações passam, a chave está ativa e o envelope declara SDP 0.1. Não é um validador completo de conformidade nem de segurança.
+
+Em 2026-11-28, o teste manual em produção confirmou assinatura e inventário dos dois formatos e chave ativa. O envelope anterior omitia sdpVersion; o código foi corrigido e precisa de novo teste. O Snake é uma fixture de assinatura, não um jogo homologado. O vínculo automático OAuth continua pendente; cadastro manual no portal é possível. Nenhuma credencial ou chave privada deve ser versionada.
