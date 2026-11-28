@@ -7,6 +7,7 @@ import json
 import os
 import tempfile
 import webbrowser
+import subprocess
 from verificar_pacote import verify
 from wallet import generate
 from signing import load_key, sign_message, sign_package
@@ -166,6 +167,73 @@ def main():
             combo.configure(state="readonly")
         except queue.Empty: pass
         root.after(200,poll)
+    def maintenance_script(name):
+        base = Path.home()/".local/share/covil-wallet-app/source"
+        if Path(__file__).resolve().parent != base.resolve():
+            messagebox.showinfo("Instalação","Esta função é destinada à instalação gerenciada. Use os scripts no terminal para uma cópia de desenvolvimento.")
+            return None
+        script = base/name
+        if not script.is_file():
+            messagebox.showerror("Instalação","Script de manutenção não encontrado.")
+            return None
+        return script
+    def maintenance(script, args, remove=False):
+        for button in buttons: button.configure(state="disabled")
+        combo.configure(state="disabled")
+        status.set("Manutenção em andamento...")
+        win = tk.Toplevel(root); win.title("Manutenção COVIL Wallet"); win.geometry("700x400")
+        win.protocol("WM_DELETE_WINDOW",lambda:None)
+        root.protocol("WM_DELETE_WINDOW",lambda:None)
+        output = tk.Text(win,wrap="word"); output.pack(fill="both",expand=True,padx=12,pady=12)
+        output.configure(state="disabled")
+        reports = queue.Queue()
+        def worker():
+            try:
+                with subprocess.Popen(["bash",str(script),*args],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors="replace",cwd=str(Path.home())) as proc:
+                    for line in proc.stdout: reports.put(line)
+                    reports.put(proc.wait())
+            except Exception as e:
+                reports.put(str(e)+"\n"); reports.put(1)
+        def update():
+            while True:
+                try: item = reports.get_nowait()
+                except queue.Empty: break
+                if isinstance(item,int):
+                    if item==0 and remove:
+                        messagebox.showinfo("Desinstalação","Aplicativo removido.",parent=win); root.destroy(); return
+                    root.protocol("WM_DELETE_WINDOW",root.destroy)
+                    win.protocol("WM_DELETE_WINDOW",win.destroy)
+                    ttk.Button(win,text="Fechar",command=win.destroy).pack(pady=8)
+                    for button in buttons: button.configure(state="normal")
+                    combo.configure(state="readonly")
+                    status.set("Atualização concluída. Feche e reabra a carteira." if item==0 else "Manutenção falhou. Consulte o relatório.")
+                    return
+                output.configure(state="normal"); output.insert("end",item); output.configure(state="disabled"); output.see("end")
+            win.after(100,update)
+        threading.Thread(target=worker,daemon=True).start()
+        update()
+    def upgrade():
+        script=maintenance_script("install.sh")
+        if script and messagebox.askyesno("Atualizar","Atualizar pela branch main do GitHub? As chaves serão preservadas. Se forem necessárias dependências do sistema, use o terminal.",parent=root):
+            maintenance(script,[])
+    def uninstall():
+        script=maintenance_script("uninstall.sh")
+        if not script: return
+        win=tk.Toplevel(root); win.title("Desinstalar COVIL Wallet"); win.transient(root); win.grab_set()
+        choice=tk.StringVar(value="keep")
+        ttk.Label(win,text="O aplicativo e o ambiente Python serão removidos.",padding=12).pack()
+        ttk.Radiobutton(win,text="Manter chaves e configurações (recomendado)",variable=choice,value="keep").pack(anchor="w",padx=12,pady=6)
+        ttk.Radiobutton(win,text="Apagar chaves, aliases e configurações locais",variable=choice,value="delete").pack(anchor="w",padx=12,pady=6)
+        ttk.Label(win,text="A exclusão não revoga chaves no COVIL CA.",padding=12).pack()
+        def confirm():
+            args=["--keep-keys"]
+            if choice.get()=="delete":
+                value=simpledialog.askstring("Exclusão irreversível","Sem backup, perderá as chaves privadas. Digite APAGAR para confirmar:",parent=win)
+                if value!="APAGAR": return
+                args=["--delete-keys","APAGAR"]
+            win.destroy(); maintenance(script,args,remove=True)
+        ttk.Button(win,text="Desinstalar",command=confirm).pack(pady=6)
+        ttk.Button(win,text="Cancelar",command=win.destroy).pack(pady=6)
     header = ttk.Frame(root,padding=16); header.pack(fill="x")
     ttk.Label(header,text="COVIL Wallet",font=("TkDefaultFont",22,"bold")).pack(anchor="w")
     ttk.Label(header,text="Custódia local • Assinatura digital • Verificação").pack(anchor="w")
@@ -175,6 +243,7 @@ def main():
     tabs = ttk.Notebook(root); tabs.pack(fill="both",expand=True,padx=16,pady=4)
     ops = ttk.Frame(tabs,padding=16); keys = ttk.Frame(tabs,padding=16); authority = ttk.Frame(tabs,padding=16)
     tabs.add(ops,text="Operações"); tabs.add(keys,text="Minhas chaves"); tabs.add(authority,text="COVIL CA")
+    settings = ttk.Frame(tabs,padding=16); tabs.add(settings,text="Configurações")
     def actions(frame, items, columns=2):
         for col in range(columns): frame.columnconfigure(col,weight=1,uniform="actions")
         for i,(label,action) in enumerate(items):
@@ -186,6 +255,8 @@ def main():
     ttk.Label(keys,text="Aliases são locais. As chaves privadas permanecem criptografadas.",wraplength=550).grid(row=2,column=0,columnspan=2,sticky="w",pady=12)
     actions(authority,[("Abrir portal COVIL CA",lambda:webbrowser.open("https://covilca--covil-ca.us-east4.hosted.app")),("Copiar chave pública",copy_public),("Vincular (experimental)",register)])
     ttk.Label(authority,text="Use o portal para cadastro manual. O vínculo automático ainda requer configuração OAuth/Firebase.",wraplength=550).grid(row=2,column=0,columnspan=2,sticky="w",pady=12)
+    actions(settings,[("Atualizar aplicativo",upgrade),("Desinstalar aplicativo",uninstall)])
+    ttk.Label(settings,text="A atualização preserva as chaves. A desinstalação permite escolher se deseja mantê-las.",wraplength=550).grid(row=2,column=0,columnspan=2,sticky="w",pady=12)
     ttk.Separator(root).pack(fill="x")
     ttk.Label(root,textvariable=status,wraplength=720,padding=12).pack(fill="x")
     refresh()
