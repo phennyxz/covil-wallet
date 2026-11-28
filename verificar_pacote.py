@@ -8,7 +8,7 @@ def decode(s):
         raise ValueError('Base64URL não canônico')
     return b
 
-def verify(path):
+def verify(path, report=print):
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
         if len(names)!=len(set(names)) or sum(i.file_size for i in z.infolist())>64*1024*1024:
@@ -17,15 +17,16 @@ def verify(path):
         inv=json.loads(raw)
         sig=json.loads(z.read('signature.json'))
         kid=sig['keyId']
-        if sig['algorithm']!='Ed25519' or not kid.startswith('ed25519-sha256:') or len(kid)!=79 or any(c not in '0123456789abcdef' for c in kid.split(':')[1]):
+        if sig['algorithm']!='Ed25519' or not kid.startswith('ed25519-sha256:') or len(kid)!=len('ed25519-sha256:')+64 or any(c not in '0123456789abcdef' for c in kid.split(':')[1]):
             raise ValueError('Algoritmo ou identificador inválido')
         with urlopen('https://covilca--covil-ca.us-east4.hosted.app/v1/keys/'+kid,timeout=20) as r:
             record=json.load(r)
         key=record['key']; public=decode(key['publicKey'])
+        report('Chave: '+kid)
         if key['id']!=kid or 'ed25519-sha256:'+hashlib.sha256(public).hexdigest()!=kid:
             raise ValueError('Fingerprint divergente')
         Ed25519PublicKey.from_public_bytes(public).verify(decode(sig['signature']),b'SDP-INTEGRITY-v1\n'+raw)
-        print('OK: assinatura Ed25519 válida')
+        report('OK: assinatura Ed25519 válida')
         expected=[]
         for name in sorted(set(names)-{'integrity.json','signature.json'},key=lambda p:p.encode('utf-8')):
             data=z.read(name)
@@ -36,6 +37,8 @@ def verify(path):
         print('Estado da chave no CA:',key['state'])
         if sig.get('sdpVersion')!='0.1':
             print('AVISO: envelope sem versão SDP válida; não conforme ao Core 0.1')
+        else:
+            report('OK: versão do envelope SDP 0.1')
         return key['state']=='active' and sig.get('sdpVersion')=='0.1'
 
 if __name__=='__main__':
