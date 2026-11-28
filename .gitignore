@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+*.pem
+client_secret*.json
+.env
+build/
+dist/
