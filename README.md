@@ -1,20 +1,32 @@
 # COVIL Wallet
 
-Carteira desktop Ed25519 com custódia local e integração opcional ao COVIL CA.
+Carteira desktop Ed25519, custódia local e registro opcional no COVIL CA.
 
-## Objetivo
+## Linux
+```sh
+sudo apt install python3-tk python3-venv
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+python app.py
+```
 
-Gerar chaves com um botão, proteger a chave privada localmente e permitir registro de identidade via Google sem copiar tokens manualmente.
+## Registro online
+Configure uma vez o cliente OAuth desktop do projeto covil-ca:
+```sh
+mkdir -p ~/.config/covil-wallet
+chmod 700 ~/.config/covil-wallet
+# Copie seu JSON OAuth para ~/.config/covil-wallet/client_secret.json
+chmod 600 ~/.config/covil-wallet/client_secret.json
+export COVIL_FIREBASE_API_KEY='API key pública do Firebase'
+python app.py
+```
+COVIL_OAUTH_CONFIG pode indicar outro arquivo local. Login abre o navegador, usa PKCE e callback loopback, troca o ID token Google por Firebase e registra somente a chave pública com prova de posse. Nenhum token precisa ser copiado manualmente. A aceitação do cliente desktop pelo Firebase ainda precisa ser validada.
 
-## Escopo inicial
+## Operações locais
+Gere chaves, selecione uma chave existente, copie a pública, assine mensagens UTF-8 ou selecione um SDP/VLG Core 0.1 não assinado. A senha é solicitada por operação. Chaves privadas PKCS#8 criptografadas ficam em ~/.covil-wallet; faça backup seguro dos PEMs e preserve a senha. Não há recuperação de senha.
 
-- Python e Tkinter; núcleo criptográfico separado da interface.
-- Chaves PKCS#8 criptografadas, sem sobrescrita.
-- Geração offline e exportação da chave pública.
-- Autenticação desktop via navegador, OAuth com PKCE e callback loopback; troca de credencial Google por Firebase ID token a validar.
-- Registro opcional no COVIL CA; nunca enviar a chave privada.
-- Assinatura SDP/VLG e empacotamento desktop em fases posteriores.
+Pacotes: validação de inventário, assinatura dos bytes exatos com domínio SDP-INTEGRITY-v1 seguido de LF, saída em novo ZIP, sem sobrescrita. O identificador segue COVIL CA (SHA-256 da chave pública bruta), não a sugestão SPKI do SDP genérico. Interoperabilidade do envelope e schemas completos ainda requer testes cruzados. Assinar não equivale a homologar.
 
 ## Estado
-
-Projeto inicializado. Integração OAuth e contrato da API ainda precisam de implementação e testes. Não publicar credenciais, tokens ou chaves privadas.
+Protótipo experimental. Login real, interface gráfica, testes cruzados e revisão de segurança ainda não validados. Não publicar credenciais, tokens ou chaves privadas.
